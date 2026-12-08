@@ -7,10 +7,10 @@ LUA_MODULES ?= $(CURDIR)/lua_modules
 OPM_DIR ?= $(CURDIR)/resty_modules
 PREFIX ?= $(CURDIR)
 
-.PHONY: deps opm-get dirs check start stop reload logs sample-image test
+.PHONY: deps opm-get dirs check start stop reload logs statistics test
 
 dirs:
-	@mkdir -p $(PREFIX)/logs $(PREFIX)/temp $(PREFIX)/public
+	@mkdir -p $(PREFIX)/logs $(PREFIX)/temp $(PREFIX)/public $(PREFIX)/public/indices_statistics
 
 deps: dirs
 	$(LUAROCKS) --lua-dir=$(LUA_DIR) --tree=$(LUA_MODULES) install --nodeps lua-vips 1.1-12
@@ -35,11 +35,8 @@ reload: check
 logs:
 	tail -n 50 -f $(PREFIX)/logs/error.log
 
-sample-image: dirs
-	@$(RESTY) -I $(PREFIX)/lua -I $(LUA_MODULES)/share/lua/5.1 -e '\
-		local vips = require("tiled_vi.vips_runtime").get_vips(); \
-		local img = vips.Image.zone(1024, 768):add(1):multiply(127.5):cast("uchar"):falsecolour(); \
-		img:write_to_file("$(PREFIX)/public/sample.png")'
+statistics: dirs
+	$(RESTY) -I $(PREFIX)/lua -I $(LUA_MODULES)/share/lua/5.1 $(PREFIX)/scripts/generate_statistics.lua
 
-test: dirs sample-image
+test: dirs
 	$(RESTY) -I $(PREFIX)/lua -I $(LUA_MODULES)/share/lua/5.1 $(PREFIX)/tests/run_tests.lua

@@ -19,7 +19,8 @@ build = {
    type = "builtin",
    modules = {
       ["tiled_vi.vips_runtime"] = "lua/tiled_vi/vips_runtime.lua",
-      ["tiled_vi.tile_service"] = "lua/tiled_vi/tile_service.lua",
+      ["tiled_vi.colormaps"] = "lua/tiled_vi/colormaps.lua",
+      ["tiled_vi.vegetation_index"] = "lua/tiled_vi/vegetation_index.lua",
       ["tiled_vi.handlers"] = "lua/tiled_vi/handlers.lua"
    }
 }

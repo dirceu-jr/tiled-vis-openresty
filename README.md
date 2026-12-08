@@ -1,6 +1,6 @@
 # tiled-vi-openresty
 
-Dynamic image and pyramid tile server powered by **OpenResty** and **libvips** (`lua-vips` via LuaJIT FFI).
+Dynamic vegetation index tile server powered by **OpenResty** and **libvips** (`lua-vips` via LuaJIT FFI).
 
 ## Prerequisites
 
@@ -16,8 +16,11 @@ conf/
 lua/
   tiled_vi/
     vips_runtime.lua          # Worker-safe libvips FFI loader & tuning
-    tile_service.lua          # Pyramid tiling and path safety
-    handlers.lua              # HTTP endpoint handlers
+    colormaps.lua             # RdYlGn LUT data & cached libvips LUT image
+    vegetation_index.lua      # Vegetation index formulas, statistics & LUT rendering
+    handlers.lua              # HTTP endpoint handlers & path/format validation
+scripts/
+  generate_statistics.lua     # Preprocessing CLI to generate index statistics JSON
 tests/
   run_tests.lua               # resty unit & rendering tests
 public/                       # Static assets (HTML/CSS/JS/JSON) & source images
@@ -44,7 +47,7 @@ make opm-get PKG=openresty/lua-resty-lrucache
 
 ```sh
 make check          # Validate nginx.conf
-make sample-image   # Generate public/sample.png (1024x768)
+make statistics     # Generate orthophoto thumbnails & public/indices_statistics/*.json
 make test           # Run tests via resty
 make start          # Start OpenResty on http://localhost:8080
 make reload         # Reload config
@@ -56,5 +59,5 @@ make stop           # Stop OpenResty
 Place static assets (HTML, CSS, JS, JSON) and source images in `public/` (nested subdirectories are supported). The same directory is used for both direct NGINX static serving and dynamic `libvips` tile processing:
 
 - `GET /health` — Server, worker PID, OpenResty, and libvips versions.
-- `GET /<path>` — Static files in `public/` served directly by NGINX (`sendfile`), e.g. `/index.html`, `/stats.json`, `/sample.png`.
-- `GET /tiles/<image>/<z>/<x>/<y>.<ext>` — Pyramid tile (`webp`, `png`, `jpg`, `jpeg`; optional `?q=85&tile_size=256&pad=1`).
+- `GET /<path>` — Static files in `public/` served directly by NGINX (`sendfile`), e.g. `/index.html`, `/indices_statistics/vari.json`, `/rgb_tiles/{z}/{x}/{y}.png`.
+- `GET /vegetation_index?index=<vi>&tile=<path>&min=<num>&max=<num>` — Applies a vegetation index (`vari`, `gli`, `ior`, `ngri`, `ndvi`, `savi`, `mnli`, `osavi`, `bai`, `msr`, `rdvi`, `tdvi`, `lai`, `gndvi`, `evi`, `grvi`, `ndwi`, `cvi`, `ci_g`) and RdYlGn colormap to a tile under `public/` (optional `band_order=RGB|RGN|GRN`, `format=png|webp|jpg`, `q=85`).
