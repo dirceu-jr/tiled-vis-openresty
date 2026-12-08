@@ -1,0 +1,7 @@
+lua_modules/
+resty_modules/
+logs/
+temp/
+*.pid
+*.log
+.DS_Store
