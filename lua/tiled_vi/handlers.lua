@@ -48,22 +48,6 @@ function _M.health()
     })
 end
 
---- GET /info/<image>
-function _M.info()
-    local args = ngx.req.get_uri_args()
-    local name = ngx.var.image_name
-    local tile_size = args.tile_size and tonumber(args.tile_size) or nil
-    if args.tile_size and (not tile_size or tile_size < 16 or tile_size > 2048 or tile_size ~= math.floor(tile_size)) then
-        return send_json(400, { error = "tile_size must be an integer between 16 and 2048" })
-    end
-
-    local info, status, err = tile_service.get_info(get_image_dir(), name, tile_size)
-    if not info then
-        return send_json(status, { error = err })
-    end
-    return send_json(200, info)
-end
-
 --- GET /tiles/<image>/<z>/<x>/<y>.<ext>
 function _M.tile()
     local args = ngx.req.get_uri_args()

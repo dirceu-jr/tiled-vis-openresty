@@ -85,32 +85,6 @@ local function encode_image(img, meta, quality)
     return img:write_to_buffer(meta.ext, opts)
 end
 
---- Inspect image dimensions and tile pyramid metadata.
-function _M.get_info(image_dir, name, tile_size)
-    local full_path, err = _M.resolve_image_path(image_dir, name)
-    if not full_path then
-        return nil, 404, err
-    end
-
-    local vips = vips_runtime.get_vips()
-    local ok, img = pcall(vips.Image.new_from_file, full_path, { access = "sequential" })
-    if not ok then
-        return nil, 500, "failed to open image: " .. tostring(img)
-    end
-
-    local w, h = img:size()
-    local pyramid = _M.compute_pyramid(w, h, tile_size)
-
-    return {
-        name = name,
-        width = w,
-        height = h,
-        bands = img:bands(),
-        tile_size = pyramid.tile_size,
-        max_zoom = pyramid.max_zoom,
-    }, 200, nil
-end
-
 --- Render a pyramid tile (z/x/y) at tile_size, padding edge tiles to tile_size when pad=true.
 function _M.render_tile(opts)
     local full_path, path_err = _M.resolve_image_path(opts.image_dir, opts.name)

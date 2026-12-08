@@ -25,15 +25,11 @@ local _, bad_err = tile_service.resolve_image_path(image_dir, "../conf/nginx.con
 assert_true(bad_err ~= nil, "rejects path traversal")
 print("[PASS] path traversal rejected")
 
--- 3. Metadata lookup on sample.png (1024x768)
-local info, info_status, info_err = tile_service.get_info(image_dir, "sample.png")
-assert_eq(info_status, 200, "get_info status")
-assert_true(info_err == nil, "get_info no error")
-assert_eq(info.width, 1024, "sample width")
-assert_eq(info.height, 768, "sample height")
-assert_eq(info.tile_size, 256, "sample tile_size")
-assert_eq(info.max_zoom, 2, "sample max_zoom")
-print("[PASS] get_info metadata verified")
+-- 3. Pyramid calculation for 1024x768 at tile_size=256
+local pyramid = tile_service.compute_pyramid(1024, 768, 256)
+assert_eq(pyramid.tile_size, 256, "pyramid tile_size")
+assert_eq(pyramid.max_zoom, 2, "pyramid max_zoom")
+print("[PASS] compute_pyramid verified")
 
 -- 4. Zoom 0 full-image tile (padded to 256x256)
 local t0, t0_status, t0_err = tile_service.render_tile({

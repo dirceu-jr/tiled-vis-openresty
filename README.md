@@ -57,5 +57,4 @@ Place source images in `images/` (nested subdirectories are supported). The same
 
 - `GET /health` — Server, worker PID, OpenResty, and libvips versions.
 - `GET /images/<image>` — Raw image file served directly by NGINX (`sendfile`).
-- `GET /info/<image>?tile_size=256` — Image dimensions, bands, and `max_zoom`.
 - `GET /tiles/<image>/<z>/<x>/<y>.<ext>` — Pyramid tile (`webp`, `png`, `jpg`, `jpeg`; optional `?q=85&tile_size=256&pad=1`).
