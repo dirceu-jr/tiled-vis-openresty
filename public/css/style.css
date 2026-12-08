@@ -27,9 +27,20 @@ html, body, #map {
 
 #index_histogram {
     background: #fff;
+    margin-top: 12px;
+}
+
+#status_message {
+    margin: 8px 0;
+    padding: 8px 10px;
+    border-radius: 4px;
+    background: #fdecea;
+    color: #9e1c1c;
+    font-size: 13px;
 }
 
 .ct-label {
     color: #000;
     font-size: 12px;
+    white-space: nowrap;
 }

@@ -3,14 +3,35 @@ var
     attributionControl: false
   }),
   tile_layer,
+  base_tile_url,
   index_histogram_chart,
   statistics,
   clip = false,
   clipped_min,
   clipped_max,
   min_label,
-  max_label
+  max_label,
+  tiles_xhr,
+  stats_xhr,
+  HISTOGRAM_WIDTH = 279,
+  HISTOGRAM_HEIGHT = 160
 ;
+
+function showStatusError(message) {
+  var el = $("#status_message");
+  el.text(message).prop("hidden", false);
+}
+
+function clearStatusError() {
+  var el = $("#status_message");
+  el.text("").prop("hidden", true);
+}
+
+function abortRequest(xhr) {
+  if (xhr && xhr.readyState !== 4) {
+    xhr.abort();
+  }
+}
 
 function addTileLayer(info) {
 
@@ -18,6 +39,8 @@ function addTileLayer(info) {
   if (tile_layer) {
     map.removeLayer(tile_layer);
   }
+
+  base_tile_url = info.tiles.join("");
 
   // get processing bounds
   var bounds = L.latLngBounds(
@@ -27,7 +50,7 @@ function addTileLayer(info) {
   map.fitBounds(bounds);
 
   // add a layer with orthophoto tiles
-  tile_layer = L.tileLayer(info.tiles.join(""), {
+  tile_layer = L.tileLayer(base_tile_url, {
     bounds: bounds,
     minZoom: info.minzoom,
     maxZoom: L.Browser.retina ? (info.maxzoom + 1) : info.maxzoom,
@@ -52,14 +75,21 @@ function clearIndexHistogram() {
   $("#index_histogram").empty();
 }
 
-function indices_of_base(base) {
-
-  // clear histogram and reset VI state
+function resetVegetationIndexState() {
+  abortRequest(stats_xhr);
+  stats_xhr = null;
+  clearStatusError();
   clearIndexHistogram();
   statistics = null;
   clip = false;
   clipped_min = undefined;
   clipped_max = undefined;
+}
+
+function indices_of_base(base) {
+
+  // clear histogram and reset VI state
+  resetVegetationIndexState();
 
   // updates tile
   get_tiles_info(base);
@@ -84,9 +114,21 @@ function indices_of_base(base) {
 }
 
 function get_tiles_info(base) {
-  $.ajax("/" + base + "_orthophoto/tiles.json").done(function(info) {
-    addTileLayer(info);
-  });
+  abortRequest(tiles_xhr);
+  clearStatusError();
+
+  tiles_xhr = $.ajax("/" + base + "_orthophoto/tiles.json")
+    .done(function(info) {
+      tiles_xhr = null;
+      addTileLayer(info);
+    })
+    .fail(function(_xhr, textStatus) {
+      if (textStatus === "abort") {
+        return;
+      }
+      tiles_xhr = null;
+      showStatusError("Failed to load " + base.toUpperCase() + " orthophoto metadata.");
+    });
 }
 
 // render index histogram data as a graph
@@ -107,13 +149,15 @@ function renderIndexHistogram() {
       ]
     },
     options = {
-      width: 279,
-      height: 160,
+      width: HISTOGRAM_WIDTH,
+      height: HISTOGRAM_HEIGHT,
       axisX: {
-        offset: 15
+        offset: 15,
+        showGrid: false
       },
       axisY: {
         showLabel: false,
+        showGrid: false,
         offset: -2
       }
     },
@@ -135,12 +179,11 @@ function renderIndexHistogram() {
     min_label = $(".ct-labels > foreignObject:eq(0)");
     max_label = $(".ct-labels > foreignObject:eq(1)");
 
-    if (min_label[0]) {
-      min_label[0].setAttribute("x", "0");
-    }
-
-    if (max_label[0]) {
-      max_label[0].setAttribute("x", "254");
+    if (min_label[0] && max_label[0]) {
+      updateMinMaxLabels(
+        clip ? clipped_min : statistics.min,
+        clip ? clipped_max : statistics.max
+      );
     }
 
     renderRangeInput(holder);
@@ -225,16 +268,68 @@ function renderRangeInput(holder) {
   });
 }
 
-// update Index histogram chart labels
-function updateMinMaxLabels(valueLow, valueHigh) {
-  if (min_label && min_label[0]) {
-    // update labels values
-    min_label[0].childNodes[0].innerText = valueLow.toFixed(2);
-    max_label[0].childNodes[0].innerText = valueHigh.toFixed(2);
-    // update labels positions mapping values to meet min/max positions in pixels
-    min_label[0].setAttribute("x", math_map_value(valueLow, statistics.min, statistics.max, 0, 254));
-    max_label[0].setAttribute("x", math_map_value(valueHigh, statistics.min, statistics.max, 0, 254));
+function measureLabelWidth(foreignObj, text) {
+  var span = foreignObj.firstElementChild;
+  if (span) {
+    // Reset foreignObject width briefly so span can report its natural width
+    span.style.display = "inline-block";
+    span.style.width = "auto";
+    var w = span.getBoundingClientRect().width;
+    if (w > 0) {
+      return Math.ceil(w);
+    }
   }
+  return Math.max(28, text.length * 7);
+}
+
+// update Index histogram chart labels without clipping or overlapping
+function updateMinMaxLabels(valueLow, valueHigh) {
+  if (!min_label || !min_label[0] || !max_label || !max_label[0]) {
+    return;
+  }
+
+  var lowText = valueLow.toFixed(2);
+  var highText = valueHigh.toFixed(2);
+
+  min_label[0].childNodes[0].innerText = lowText;
+  max_label[0].childNodes[0].innerText = highText;
+
+  var lowW = measureLabelWidth(min_label[0], lowText);
+  var highW = measureLabelWidth(max_label[0], highText);
+
+  min_label[0].setAttribute("width", String(lowW));
+  max_label[0].setAttribute("width", String(highW));
+
+  var pad = 4;
+  var gap = 6;
+  var centerLow = math_map_value(valueLow, statistics.min, statistics.max, pad + lowW / 2, HISTOGRAM_WIDTH - pad - lowW / 2);
+  var centerHigh = math_map_value(valueHigh, statistics.min, statistics.max, pad + highW / 2, HISTOGRAM_WIDTH - pad - highW / 2);
+
+  var xLow = centerLow - lowW / 2;
+  var xHigh = centerHigh - highW / 2;
+
+  // Prevent overlap when thumbs are close together
+  var overlap = (xLow + lowW + gap) - xHigh;
+  if (overlap > 0) {
+    xLow -= overlap / 2;
+    xHigh += overlap / 2;
+  }
+
+  // Clamp within SVG bounds while preserving minimum gap
+  if (xLow < pad) {
+    xLow = pad;
+    xHigh = Math.max(xHigh, xLow + lowW + gap);
+  }
+  if (xHigh + highW > HISTOGRAM_WIDTH - pad) {
+    xHigh = HISTOGRAM_WIDTH - pad - highW;
+    xLow = Math.min(xLow, xHigh - lowW - gap);
+    if (xLow < pad) {
+      xLow = pad;
+    }
+  }
+
+  min_label[0].setAttribute("x", xLow.toFixed(1));
+  max_label[0].setAttribute("x", xHigh.toFixed(1));
 }
 
 // when user select a custom range of min/max we re-colorize Histogram Graph considering select range
@@ -305,10 +400,7 @@ var basemaps = {
     maxZoom: 21,
     minZoom: 0
   }),
-  'No Map': L.tileLayer('/1px.gif', {
-    maxZoom: 21,
-    minZoom: 0
-  })
+  'No Map': L.layerGroup()
 };
 
 L.control.layers(basemaps).addTo(map);
@@ -327,25 +419,43 @@ $("#vi").change(function() {
 
   if (val == "none") {
 
-    indices_of_base(base);
+    resetVegetationIndexState();
+    if (tile_layer && base_tile_url) {
+      tile_layer.setUrl(base_tile_url);
+    } else {
+      get_tiles_info(base);
+    }
 
   } else {
 
-    $.ajax("/indices_statistics/" + val + ".json").done(function(statistics) {
+    abortRequest(stats_xhr);
+    clearStatusError();
 
-      // updated global statistics
-      window.statistics = statistics;
+    stats_xhr = $.ajax("/indices_statistics/" + val + ".json")
+      .done(function(data) {
+        stats_xhr = null;
 
-      clipped_min = statistics.clipped_min;
-      clipped_max = statistics.clipped_max;
-      clip = true;
+        // updated global statistics
+        window.statistics = data;
 
-      // is VI so renders histogram
-      renderIndexHistogram();
+        clipped_min = data.clipped_min;
+        clipped_max = data.clipped_max;
+        clip = true;
 
-      changeTileLayer();
+        // is VI so renders histogram
+        renderIndexHistogram();
 
-    });
+        changeTileLayer();
+
+      })
+      .fail(function(_xhr, textStatus) {
+        if (textStatus === "abort") {
+          return;
+        }
+        stats_xhr = null;
+        clearIndexHistogram();
+        showStatusError("Failed to load statistics for " + val.toUpperCase() + ".");
+      });
 
   }
 
