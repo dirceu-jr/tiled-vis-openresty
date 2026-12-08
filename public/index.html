@@ -1,6 +1,7 @@
 <!DOCTYPE html>
-<html>
+<html lang="en">
   <head>
+    <meta charset="utf-8">
     <title>Tiled Vegetation Index</title>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
     <link href="https://fonts.googleapis.com/css?family=Roboto" rel="stylesheet">
@@ -11,31 +12,84 @@
   </head>
   <body>
     <div id="sidebar">
+      <div class="sidebar-header">
+        <h2>Tiled Vegetation Index</h2>
+      </div>
 
-    <h2>Tiled Vegetation Index</h2>
-
-    <p>
+      <div class="control-group">
         <label for="base">Base:</label>
         <select id="base">
-        <option value="rgb">RGB</option>
-        <option value="nir">NIR</option>
+          <option value="rgb">RGB</option>
+          <option value="nir">NIR</option>
         </select>
-    </p>
-    
-    <p>
-        <label for="vi">Vegetation Index</label>
+      </div>
+
+      <div class="control-group">
+        <label for="vi">Vegetation Index:</label>
         <select id="vi">
-        <option value="none">None</option>
+          <option value="none">None</option>
         </select>
-    </p>
+      </div>
 
-    <div id="status_message" role="alert" aria-live="polite" hidden></div>
+      <div class="control-group">
+        <div class="control-label-row">
+          <label for="opacity_slider">Layer Opacity:</label>
+          <span id="opacity_value" class="value-badge">100%</span>
+        </div>
+        <input id="opacity_slider" type="range" min="0" max="100" value="100" step="1">
+      </div>
 
-    <div id="index_histogram"></div>
-    
+      <div class="control-actions">
+        <button id="fit_bounds_btn" type="button" class="btn btn-secondary" disabled>Fit to orthophoto</button>
+      </div>
+
+      <div id="status_message" role="alert" aria-live="polite" hidden></div>
+
+      <div id="vi_panel" hidden>
+        <div id="vi_info" class="info-card">
+          <div id="vi_full_name" class="vi-full-name"></div>
+          <code id="vi_formula" class="vi-formula"></code>
+          <p id="vi_description" class="vi-description"></p>
+        </div>
+
+        <div id="index_histogram"></div>
+
+        <div id="color_legend" class="color-legend">
+          <div id="color_legend_bar" class="color-legend-bar"></div>
+          <div class="color-legend-labels">
+            <span id="legend_min"></span>
+            <span id="legend_mid"></span>
+            <span id="legend_max"></span>
+          </div>
+        </div>
+
+        <div class="range-inputs">
+          <div class="range-input-field">
+            <label for="range_min">Min</label>
+            <input id="range_min" type="number" step="any">
+          </div>
+          <div class="range-input-field">
+            <label for="range_max">Max</label>
+            <input id="range_max" type="number" step="any">
+          </div>
+        </div>
+
+        <div class="range-actions">
+          <button id="reset_clip_btn" type="button" class="btn btn-secondary">Reset (3–97%)</button>
+          <button id="full_range_btn" type="button" class="btn btn-secondary">Full range</button>
+        </div>
+      </div>
     </div>
 
-    <div id="map"></div>
+    <div id="map_container">
+      <button id="sidebar_toggle" type="button" class="sidebar-toggle" aria-expanded="true" aria-controls="sidebar" title="Toggle sidebar">&#9664;</button>
+      <div id="map"></div>
+      <div id="loading_indicator" class="loading-indicator" role="status" aria-live="polite" hidden>
+        <span class="spinner" aria-hidden="true"></span>
+        <span id="loading_text">Loading...</span>
+      </div>
+    </div>
+
     <script src="./js/jquery-3.8.0.min.js"></script>
     <script src="./js/leaflet.js"></script>
     <script src="./js/d3-color.min.js"></script>

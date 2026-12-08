@@ -4,6 +4,8 @@ var
   }),
   tile_layer,
   base_tile_url,
+  current_bounds,
+  current_opacity = 1,
   index_histogram_chart,
   statistics,
   clip = false,
@@ -13,9 +15,89 @@ var
   max_label,
   tiles_xhr,
   stats_xhr,
-  HISTOGRAM_WIDTH = 279,
+  ajax_loading = false,
+  tiles_loading = false,
+  HISTOGRAM_WIDTH = 277,
   HISTOGRAM_HEIGHT = 160
 ;
+
+var INDEX_METADATA = {
+  vari: {
+    name: "Visible Atmospherically Resistant Index",
+    formula: "(G − R) / (G + R − B)",
+    description: "Estimates green vegetation fraction from RGB imagery while reducing atmospheric effects."
+  },
+  gli: {
+    name: "Green Leaf Index",
+    formula: "(2G − R − B) / (2G + R + B)",
+    description: "Highlights green foliage and separates live leaves from soil and non-living cover."
+  },
+  ior: {
+    name: "Iron Oxide Ratio",
+    formula: "R / B",
+    description: "Emphasizes iron-oxide rich exposed soils versus vegetated areas."
+  },
+  ngri: {
+    name: "Normalized Green-Red Index",
+    formula: "(G − R) / (G + R)",
+    description: "Measures relative greenness to distinguish healthy canopy from bare soil."
+  },
+  ndvi: {
+    name: "Normalized Difference Vegetation Index",
+    formula: "(NIR − R) / (NIR + R)",
+    description: "Standard measure of vegetation vigor and chlorophyll density."
+  },
+  savi: {
+    name: "Soil-Adjusted Vegetation Index",
+    formula: "((NIR − R) / (NIR + R + 0.5)) × 1.5",
+    description: "Minimizes soil brightness influence in areas with sparse canopy cover."
+  },
+  mnli: {
+    name: "Modified Non-Linear Index",
+    formula: "((NIR² − R) × 1.5) / (NIR² + R + 0.5)",
+    description: "Accounts for non-linear relationships and soil background in dense canopies."
+  },
+  osavi: {
+    name: "Optimized Soil-Adjusted Vegetation Index",
+    formula: "((NIR − R) / (NIR + R + 0.16)) × 1.16",
+    description: "Refined soil-adjusted index suited for agricultural crops with varying soil cover."
+  },
+  bai: {
+    name: "Burn Area Index",
+    formula: "1 / ((R − 0.1)² + (NIR − 0.06)²)",
+    description: "Highlights charcoal and burned surfaces based on spectral distance in Red/NIR."
+  },
+  msr: {
+    name: "Modified Simple Ratio",
+    formula: "((NIR / R) − 1) / (√(NIR / R) + 1)",
+    description: "Improves sensitivity to biophysical parameters in denser vegetation."
+  },
+  rdvi: {
+    name: "Renormalized Difference Vegetation Index",
+    formula: "(NIR − R) / √(NIR + R)",
+    description: "Combines advantages of DVI and NDVI across low and high vegetation coverage."
+  },
+  tdvi: {
+    name: "Transformed Difference Vegetation Index",
+    formula: "1.5 × (NIR − R) / √(NIR² + R + 0.5)",
+    description: "Reduces saturation in dense cover and mitigates soil background noise."
+  },
+  lai: {
+    name: "Leaf Area Index (SAVI-derived)",
+    formula: "−ln((0.69 − SAVI) / 0.59) / 0.91",
+    description: "Estimates leaf surface area per unit ground area derived from SAVI."
+  }
+};
+
+function updateLoadingIndicator(label) {
+  var indicator = $("#loading_indicator");
+  if (ajax_loading || tiles_loading) {
+    $("#loading_text").text(label || (ajax_loading ? "Loading data..." : "Rendering tiles..."));
+    indicator.prop("hidden", false);
+  } else {
+    indicator.prop("hidden", true);
+  }
+}
 
 function showStatusError(message) {
   var el = $("#status_message");
@@ -33,31 +115,92 @@ function abortRequest(xhr) {
   }
 }
 
+function clampValue(val, low, high) {
+  return Math.max(low, Math.min(high, val));
+}
+
+function getActiveRange() {
+  if (!statistics) {
+    return null;
+  }
+  if (clip && clipped_min !== undefined && clipped_max !== undefined) {
+    return { low: clipped_min, high: clipped_max };
+  }
+  return { low: statistics.min, high: statistics.max };
+}
+
+function initColorLegendBar() {
+  var stops = [];
+  var count = 16;
+  for (var i = 0; i <= count; i++) {
+    var t = i / count;
+    stops.push(d3.interpolateRdYlGn(t) + " " + (t * 100).toFixed(1) + "%");
+  }
+  $("#color_legend_bar").css("background", "linear-gradient(to right, " + stops.join(", ") + ")");
+}
+
+function updateColorLegend(low, high) {
+  var mid = (low + high) / 2;
+  $("#legend_min").text(low.toFixed(2));
+  $("#legend_mid").text(mid.toFixed(2));
+  $("#legend_max").text(high.toFixed(2));
+}
+
+function updateRangeInputs(low, high) {
+  $("#range_min").val(Number(low.toFixed(4)));
+  $("#range_max").val(Number(high.toFixed(4)));
+}
+
+function renderIndexInfo(indexKey) {
+  var meta = INDEX_METADATA[indexKey];
+  if (meta) {
+    $("#vi_full_name").text(meta.name);
+    $("#vi_formula").text(meta.formula).show();
+    $("#vi_description").text(meta.description).show();
+  } else {
+    $("#vi_full_name").text(indexKey.toUpperCase());
+    $("#vi_formula").hide();
+    $("#vi_description").hide();
+  }
+}
+
 function addTileLayer(info) {
 
   // clear previous
   if (tile_layer) {
+    tile_layer.off("loading load");
     map.removeLayer(tile_layer);
   }
 
   base_tile_url = info.tiles.join("");
 
   // get processing bounds
-  var bounds = L.latLngBounds(
+  current_bounds = L.latLngBounds(
     [info.bounds.slice(0, 2).reverse(), info.bounds.slice(2, 4).reverse()]
   );
+  $("#fit_bounds_btn").prop("disabled", false);
+
   // set map view to processing bounds
-  map.fitBounds(bounds);
+  map.fitBounds(current_bounds);
 
   // add a layer with orthophoto tiles
   tile_layer = L.tileLayer(base_tile_url, {
-    bounds: bounds,
+    bounds: current_bounds,
     minZoom: info.minzoom,
     maxZoom: L.Browser.retina ? (info.maxzoom + 1) : info.maxzoom,
     maxNativeZoom: L.Browser.retina ? (info.maxzoom - 1) : info.maxzoom,
     tms: info.scheme === "tms",
-    opacity: 1,
+    opacity: current_opacity,
     detectRetina: true
+  });
+
+  tile_layer.on("loading", function() {
+    tiles_loading = true;
+    updateLoadingIndicator("Rendering tiles...");
+  });
+  tile_layer.on("load", function() {
+    tiles_loading = false;
+    updateLoadingIndicator();
   });
 
   tile_layer.addTo(map);
@@ -78,8 +221,11 @@ function clearIndexHistogram() {
 function resetVegetationIndexState() {
   abortRequest(stats_xhr);
   stats_xhr = null;
+  ajax_loading = false;
+  updateLoadingIndicator();
   clearStatusError();
   clearIndexHistogram();
+  $("#vi_panel").prop("hidden", true);
   statistics = null;
   clip = false;
   clipped_min = undefined;
@@ -116,10 +262,14 @@ function indices_of_base(base) {
 function get_tiles_info(base) {
   abortRequest(tiles_xhr);
   clearStatusError();
+  ajax_loading = true;
+  updateLoadingIndicator("Loading orthophoto...");
 
   tiles_xhr = $.ajax("/" + base + "_orthophoto/tiles.json")
     .done(function(info) {
       tiles_xhr = null;
+      ajax_loading = false;
+      updateLoadingIndicator();
       addTileLayer(info);
     })
     .fail(function(_xhr, textStatus) {
@@ -127,6 +277,8 @@ function get_tiles_info(base) {
         return;
       }
       tiles_xhr = null;
+      ajax_loading = false;
+      updateLoadingIndicator();
       showStatusError("Failed to load " + base.toUpperCase() + " orthophoto metadata.");
     });
 }
@@ -179,11 +331,11 @@ function renderIndexHistogram() {
     min_label = $(".ct-labels > foreignObject:eq(0)");
     max_label = $(".ct-labels > foreignObject:eq(1)");
 
-    if (min_label[0] && max_label[0]) {
-      updateMinMaxLabels(
-        clip ? clipped_min : statistics.min,
-        clip ? clipped_max : statistics.max
-      );
+    var active = getActiveRange();
+    if (active) {
+      updateMinMaxLabels(active.low, active.high);
+      updateColorLegend(active.low, active.high);
+      updateRangeInputs(active.low, active.high);
     }
 
     renderRangeInput(holder);
@@ -217,6 +369,34 @@ function generateColorMap(nshades) {
   return result;
 }
 
+function syncSliderThumbs(low, high) {
+  var slider = $("#range_selector input.original")[0];
+  if (!slider || !statistics) {
+    return;
+  }
+  var sliderLow = clampValue(low, statistics.min, statistics.max);
+  var sliderHigh = clampValue(high, statistics.min, statistics.max);
+  slider.valueLow = sliderLow;
+  slider.valueHigh = sliderHigh;
+}
+
+function applyCustomRange(low, high, isClipped) {
+  if (!statistics) {
+    return;
+  }
+  clearStatusError();
+  clip = isClipped;
+  clipped_min = low;
+  clipped_max = high;
+
+  syncSliderThumbs(low, high);
+  updateMinMaxLabels(low, high);
+  updateColorLegend(low, high);
+  updateRangeInputs(low, high);
+  reColorizeIndexHistogram(low, high);
+  changeTileLayer();
+}
+
 // clear previous added and add multirange slider
 function renderRangeInput(holder) {
 
@@ -230,8 +410,7 @@ function renderRangeInput(holder) {
   var value;
   if (clip) {
     // use clipped calculated values
-    value = clipped_min + "," + clipped_max;
-
+    value = clampValue(clipped_min, statistics.min, statistics.max) + "," + clampValue(clipped_max, statistics.min, statistics.max);
     updateMinMaxLabels(clipped_min, clipped_max);
   } else {
     value = statistics.min + "," + statistics.max;
@@ -239,7 +418,7 @@ function renderRangeInput(holder) {
 
   // add input with type=range
   var step = (statistics.max - statistics.min) / 1000 || 0.0001;
-  var range = $("<div id='range_selector'><input type='range' multiple min='" + statistics.min + "' max='" + statistics.max + "' value='" + value + "' step='" + step + "' style='width: 271px' /></div>");
+  var range = $("<div id='range_selector' style='padding: 0 4px 4px;'><input type='range' multiple min='" + statistics.min + "' max='" + statistics.max + "' value='" + value + "' step='" + step + "' style='width: 269px' /></div>");
   holder.append(range);
 
   // initialize "multirange" library
@@ -254,6 +433,9 @@ function renderRangeInput(holder) {
     // set min/max used by Tile rendering and re-load Tiles
     clipped_min = this.valueLow;
     clipped_max = this.valueHigh;
+    clearStatusError();
+    updateColorLegend(clipped_min, clipped_max);
+    updateRangeInputs(clipped_min, clipped_max);
     changeTileLayer();
 
     // re-render Index Histogram chart to it use clipped_min & clipped_max
@@ -264,6 +446,8 @@ function renderRangeInput(holder) {
   // when value of range selector changes
   $("#range_selector input").on("input", function() {
     updateMinMaxLabels(this.valueLow, this.valueHigh);
+    updateColorLegend(this.valueLow, this.valueHigh);
+    updateRangeInputs(this.valueLow, this.valueHigh);
     reColorizeIndexHistogram(this.valueLow, this.valueHigh);
   });
 }
@@ -300,10 +484,13 @@ function updateMinMaxLabels(valueLow, valueHigh) {
   min_label[0].setAttribute("width", String(lowW));
   max_label[0].setAttribute("width", String(highW));
 
+  var clampedLow = clampValue(valueLow, statistics.min, statistics.max);
+  var clampedHigh = clampValue(valueHigh, statistics.min, statistics.max);
+
   var pad = 4;
   var gap = 6;
-  var centerLow = math_map_value(valueLow, statistics.min, statistics.max, pad + lowW / 2, HISTOGRAM_WIDTH - pad - lowW / 2);
-  var centerHigh = math_map_value(valueHigh, statistics.min, statistics.max, pad + highW / 2, HISTOGRAM_WIDTH - pad - highW / 2);
+  var centerLow = math_map_value(clampedLow, statistics.min, statistics.max, pad + lowW / 2, HISTOGRAM_WIDTH - pad - lowW / 2);
+  var centerHigh = math_map_value(clampedHigh, statistics.min, statistics.max, pad + highW / 2, HISTOGRAM_WIDTH - pad - highW / 2);
 
   var xLow = centerLow - lowW / 2;
   var xHigh = centerHigh - highW / 2;
@@ -404,6 +591,71 @@ var basemaps = {
 };
 
 L.control.layers(basemaps).addTo(map);
+L.control.scale({ metric: true, imperial: false, position: 'bottomleft' }).addTo(map);
+
+initColorLegendBar();
+
+// Opacity slider
+$("#opacity_slider").on("input", function() {
+  var pct = Number(this.value);
+  current_opacity = pct / 100;
+  $("#opacity_value").text(pct + "%");
+  if (tile_layer) {
+    tile_layer.setOpacity(current_opacity);
+  }
+});
+
+// Fit map to orthophoto bounds
+$("#fit_bounds_btn").on("click", function() {
+  if (current_bounds) {
+    map.fitBounds(current_bounds);
+  }
+});
+
+// Collapsible sidebar toggle
+$("#sidebar_toggle").on("click", function() {
+  var collapsed = $("body").toggleClass("sidebar-collapsed").hasClass("sidebar-collapsed");
+  $(this)
+    .attr("aria-expanded", String(!collapsed))
+    .html(collapsed ? "&#9654;" : "&#9664;");
+  map.invalidateSize();
+});
+
+// Exact numeric Min/Max inputs
+$("#range_min, #range_max").on("change", function() {
+  if (!statistics) {
+    return;
+  }
+  var low = parseFloat($("#range_min").val());
+  var high = parseFloat($("#range_max").val());
+
+  if (!isFinite(low) || !isFinite(high)) {
+    showStatusError("Min and Max must be valid numbers.");
+    return;
+  }
+  if (low >= high) {
+    showStatusError("Min must be strictly less than Max.");
+    return;
+  }
+
+  applyCustomRange(low, high, true);
+});
+
+// Reset to default 3-97% clipped range
+$("#reset_clip_btn").on("click", function() {
+  if (!statistics) {
+    return;
+  }
+  applyCustomRange(statistics.clipped_min, statistics.clipped_max, true);
+});
+
+// Expand to full 0.5-99.5% histogram range
+$("#full_range_btn").on("click", function() {
+  if (!statistics) {
+    return;
+  }
+  applyCustomRange(statistics.min, statistics.max, false);
+});
 
 $("#base").change(function() {
   var val = $(this).val();
@@ -430,10 +682,14 @@ $("#vi").change(function() {
 
     abortRequest(stats_xhr);
     clearStatusError();
+    ajax_loading = true;
+    updateLoadingIndicator("Loading " + val.toUpperCase() + " statistics...");
 
     stats_xhr = $.ajax("/indices_statistics/" + val + ".json")
       .done(function(data) {
         stats_xhr = null;
+        ajax_loading = false;
+        updateLoadingIndicator();
 
         // updated global statistics
         window.statistics = data;
@@ -441,6 +697,9 @@ $("#vi").change(function() {
         clipped_min = data.clipped_min;
         clipped_max = data.clipped_max;
         clip = true;
+
+        renderIndexInfo(val);
+        $("#vi_panel").prop("hidden", false);
 
         // is VI so renders histogram
         renderIndexHistogram();
@@ -453,7 +712,10 @@ $("#vi").change(function() {
           return;
         }
         stats_xhr = null;
+        ajax_loading = false;
+        updateLoadingIndicator();
         clearIndexHistogram();
+        $("#vi_panel").prop("hidden", true);
         showStatusError("Failed to load statistics for " + val.toUpperCase() + ".");
       });
 
