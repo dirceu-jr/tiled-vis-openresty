@@ -10,7 +10,7 @@ PREFIX ?= $(CURDIR)
 .PHONY: deps opm-get dirs check start stop reload logs sample-image test
 
 dirs:
-	@mkdir -p $(PREFIX)/logs $(PREFIX)/temp $(PREFIX)/images
+	@mkdir -p $(PREFIX)/logs $(PREFIX)/temp $(PREFIX)/public
 
 deps: dirs
 	$(LUAROCKS) --lua-dir=$(LUA_DIR) --tree=$(LUA_MODULES) install --nodeps lua-vips 1.1-12
@@ -39,7 +39,7 @@ sample-image: dirs
 	@$(RESTY) -I $(PREFIX)/lua -I $(LUA_MODULES)/share/lua/5.1 -e '\
 		local vips = require("tiled_vi.vips_runtime").get_vips(); \
 		local img = vips.Image.zone(1024, 768):add(1):multiply(127.5):cast("uchar"):falsecolour(); \
-		img:write_to_file("$(PREFIX)/images/sample.png")'
+		img:write_to_file("$(PREFIX)/public/sample.png")'
 
 test: dirs sample-image
 	$(RESTY) -I $(PREFIX)/lua -I $(LUA_MODULES)/share/lua/5.1 $(PREFIX)/tests/run_tests.lua

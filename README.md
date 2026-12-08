@@ -16,11 +16,11 @@ conf/
 lua/
   tiled_vi/
     vips_runtime.lua          # Worker-safe libvips FFI loader & tuning
-    tile_service.lua          # Pyramid tiling, resize/format transforms, path safety
+    tile_service.lua          # Pyramid tiling and path safety
     handlers.lua              # HTTP endpoint handlers
 tests/
   run_tests.lua               # resty unit & rendering tests
-images/                       # Source images served by the tile server
+public/                       # Static assets (HTML/CSS/JS/JSON) & source images
 tiled-vi-openresty-dev-1.rockspec
 dist.ini                      # opm package manifest
 Makefile
@@ -44,7 +44,7 @@ make opm-get PKG=openresty/lua-resty-lrucache
 
 ```sh
 make check          # Validate nginx.conf
-make sample-image   # Generate images/sample.png (1024x768)
+make sample-image   # Generate public/sample.png (1024x768)
 make test           # Run tests via resty
 make start          # Start OpenResty on http://localhost:8080
 make reload         # Reload config
@@ -53,8 +53,8 @@ make stop           # Stop OpenResty
 
 ## Endpoints
 
-Place source images in `images/` (nested subdirectories are supported). The same directory is used for both raw NGINX static serving and dynamic `libvips` tile processing:
+Place static assets (HTML, CSS, JS, JSON) and source images in `public/` (nested subdirectories are supported). The same directory is used for both direct NGINX static serving and dynamic `libvips` tile processing:
 
 - `GET /health` — Server, worker PID, OpenResty, and libvips versions.
-- `GET /images/<image>` — Raw image file served directly by NGINX (`sendfile`).
+- `GET /<path>` — Static files in `public/` served directly by NGINX (`sendfile`), e.g. `/index.html`, `/stats.json`, `/sample.png`.
 - `GET /tiles/<image>/<z>/<x>/<y>.<ext>` — Pyramid tile (`webp`, `png`, `jpg`, `jpeg`; optional `?q=85&tile_size=256&pad=1`).

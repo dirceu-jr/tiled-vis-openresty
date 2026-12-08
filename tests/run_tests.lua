@@ -13,7 +13,7 @@ local function assert_true(cond, label)
     end
 end
 
-local image_dir = "./images"
+local public_dir = "./public"
 
 -- 1. Runtime & libvips initialization
 local ver = vips_runtime.version_string()
@@ -21,7 +21,7 @@ assert_true(ver:match("^%d+%.%d+%.%d+$"), "vips_runtime.version_string")
 print("[PASS] vips_runtime version:", ver)
 
 -- 2. Path traversal protection
-local _, bad_err = tile_service.resolve_image_path(image_dir, "../conf/nginx.conf")
+local _, bad_err = tile_service.resolve_image_path(public_dir, "../conf/nginx.conf")
 assert_true(bad_err ~= nil, "rejects path traversal")
 print("[PASS] path traversal rejected")
 
@@ -33,7 +33,7 @@ print("[PASS] compute_pyramid verified")
 
 -- 4. Zoom 0 full-image tile (padded to 256x256)
 local t0, t0_status, t0_err = tile_service.render_tile({
-    image_dir = image_dir,
+    image_dir = public_dir,
     name = "sample.png",
     z = 0,
     x = 0,
@@ -50,7 +50,7 @@ print("[PASS] zoom 0 webp tile rendered (" .. #t0.body .. " bytes)")
 
 -- 5. Max zoom edge tile in JPEG
 local t2, t2_status, t2_err = tile_service.render_tile({
-    image_dir = image_dir,
+    image_dir = public_dir,
     name = "sample.png",
     z = 2,
     x = 3,
@@ -66,7 +66,7 @@ print("[PASS] zoom 2 jpeg tile rendered (" .. #t2.body .. " bytes)")
 
 -- 6. Out-of-bounds tile returns 404
 local oob, oob_status = tile_service.render_tile({
-    image_dir = image_dir,
+    image_dir = public_dir,
     name = "sample.png",
     z = 2,
     x = 99,

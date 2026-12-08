@@ -4,12 +4,12 @@ local vips_runtime = require("tiled_vi.vips_runtime")
 
 local _M = {}
 
-local function get_image_dir()
-    local dir = ngx.var.tiled_vi_image_dir
+local function get_public_dir()
+    local dir = ngx.var.tiled_vi_public_dir
     if dir and dir ~= "" then
         return dir
     end
-    return ngx.config.prefix() .. "images"
+    return ngx.config.prefix() .. "public"
 end
 
 local function send_json(status, payload)
@@ -57,7 +57,7 @@ function _M.tile()
     end
 
     local res, status, err = tile_service.render_tile({
-        image_dir = get_image_dir(),
+        image_dir = get_public_dir(),
         name = ngx.var.image_name,
         z = ngx.var.tile_z,
         x = ngx.var.tile_x,
