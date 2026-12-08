@@ -81,17 +81,4 @@ assert_true(oob == nil, "oob tile nil")
 assert_eq(oob_status, 404, "oob status 404")
 print("[PASS] out-of-bounds tile returned 404")
 
--- 7. On-the-fly resize transform
-local tr, tr_status, tr_err = tile_service.transform_image({
-    image_dir = image_dir,
-    name = "sample.png",
-    width = 320,
-    format = "png",
-})
-assert_eq(tr_status, 200, "transform status")
-assert_true(tr_err == nil, "transform no error")
-assert_eq(tr.width, 320, "transform width")
-assert_eq(tr.height, 240, "transform aspect height")
-print("[PASS] image transform 320x240 png rendered (" .. #tr.body .. " bytes)")
-
 print("ALL TESTS PASSED")

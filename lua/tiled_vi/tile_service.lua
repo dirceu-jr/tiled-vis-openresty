@@ -4,7 +4,6 @@ local _M = {}
 
 local DEFAULT_TILE_SIZE = 256
 local DEFAULT_QUALITY = 85
-local MAX_OUTPUT_DIMENSION = 4096
 
 local FORMAT_META = {
     webp = { ext = ".webp", content_type = "image/webp", has_alpha = true },
@@ -184,53 +183,6 @@ function _M.render_tile(opts)
         content_type = meta.content_type,
         width = tile:width(),
         height = tile:height(),
-    }, 200, nil
-end
-
---- Resize/convert a full image on the fly.
-function _M.transform_image(opts)
-    local full_path, path_err = _M.resolve_image_path(opts.image_dir, opts.name)
-    if not full_path then
-        return nil, 404, path_err
-    end
-
-    local meta, fmt_err = _M.parse_format(opts.format)
-    if not meta then
-        return nil, 400, fmt_err
-    end
-
-    local w = opts.width and tonumber(opts.width) or nil
-    local h = opts.height and tonumber(opts.height) or nil
-    if (opts.width and (not w or w <= 0 or w > MAX_OUTPUT_DIMENSION))
-        or (opts.height and (not h or h <= 0 or h > MAX_OUTPUT_DIMENSION)) then
-        return nil, 400, "w and h must be positive integers up to " .. MAX_OUTPUT_DIMENSION
-    end
-
-    local vips = vips_runtime.get_vips()
-    local load_ok, img = pcall(vips.Image.new_from_file, full_path, { access = "sequential" })
-    if not load_ok then
-        return nil, 500, "failed to load image: " .. tostring(img)
-    end
-
-    if w or h then
-        local target_w = w and math.floor(w) or MAX_OUTPUT_DIMENSION
-        local thumb_opts = {}
-        if h then
-            thumb_opts.height = math.floor(h)
-        end
-        img = img:thumbnail_image(target_w, thumb_opts)
-    end
-
-    local enc_ok, buf = pcall(encode_image, img, meta, opts.quality)
-    if not enc_ok then
-        return nil, 500, "failed to encode image: " .. tostring(buf)
-    end
-
-    return {
-        body = buf,
-        content_type = meta.content_type,
-        width = img:width(),
-        height = img:height(),
     }, 200, nil
 end
 
