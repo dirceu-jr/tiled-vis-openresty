@@ -93,6 +93,15 @@ end
 function _M.transform()
     local args = ngx.req.get_uri_args()
     local name = ngx.var.image_name
+
+    if not args.w and not args.h and not args.fmt and not args.q then
+        local full_path, err = tile_service.resolve_image_path(get_image_dir(), name)
+        if not full_path then
+            return send_json(404, { error = err })
+        end
+        return ngx.exec("@raw_images")
+    end
+
     local default_fmt = name and name:match("%.([%a%d]+)$") or "webp"
 
     local res, status, err = tile_service.transform_image({

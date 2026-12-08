@@ -53,7 +53,10 @@ make stop           # Stop OpenResty
 
 ## Endpoints
 
+Place source images in `images/` (nested subdirectories are supported). The same directory is used for both raw NGINX static serving and dynamic `libvips` processing:
+
 - `GET /health` — Server, worker PID, OpenResty, and libvips versions.
+- `GET /static/<image>` — Raw file served directly by NGINX (`sendfile`).
 - `GET /info/<image>?tile_size=256` — Image dimensions, bands, and `max_zoom`.
 - `GET /tiles/<image>/<z>/<x>/<y>.<ext>` — Pyramid tile (`webp`, `png`, `jpg`, `jpeg`; optional `?q=85&tile_size=256&pad=1`).
-- `GET /images/<image>?w=&h=&fmt=&q=` — On-the-fly resize and format conversion.
+- `GET /images/<image>` — Raw file served directly by NGINX when no transform params are passed; resized/converted dynamically when `?w=&h=&fmt=&q=` are provided.
