@@ -17,8 +17,9 @@ var
   stats_xhr,
   ajax_loading = false,
   tiles_loading = false,
-  HISTOGRAM_WIDTH = 277,
-  HISTOGRAM_HEIGHT = 160
+  histogram_width = 274,
+  HISTOGRAM_HEIGHT = 160,
+  resize_timer
 ;
 
 var INDEX_METADATA = {
@@ -293,6 +294,8 @@ function renderIndexHistogram() {
 
   clearIndexHistogram();
 
+  histogram_width = Math.max(200, Math.floor(holder[0].clientWidth) || 274);
+
   var
     data = {
       labels: [statistics.min.toFixed(2), statistics.max.toFixed(2)],
@@ -301,7 +304,7 @@ function renderIndexHistogram() {
       ]
     },
     options = {
-      width: HISTOGRAM_WIDTH,
+      width: histogram_width,
       height: HISTOGRAM_HEIGHT,
       axisX: {
         offset: 15,
@@ -418,11 +421,16 @@ function renderRangeInput(holder) {
 
   // add input with type=range
   var step = (statistics.max - statistics.min) / 1000 || 0.0001;
-  var range = $("<div id='range_selector' style='padding: 0 4px 4px;'><input type='range' multiple min='" + statistics.min + "' max='" + statistics.max + "' value='" + value + "' step='" + step + "' style='width: 269px' /></div>");
+  var sliderWidth = Math.max(192, histogram_width - 8);
+  var range = $("<div id='range_selector'><input type='range' multiple min='" + statistics.min + "' max='" + statistics.max + "' value='" + value + "' step='" + step + "' style='width: " + sliderWidth + "px' /></div>");
   holder.append(range);
 
   // initialize "multirange" library
   multirange.init();
+
+  // add accessible labels to the dual-range inputs
+  $("#range_selector input.original").attr("aria-label", "Minimum index threshold slider");
+  $("#range_selector input.ghost").attr("aria-label", "Maximum index threshold slider");
 
   // when user end dragging the range selector
   $("#range_selector input").on("change", function() {
@@ -489,8 +497,8 @@ function updateMinMaxLabels(valueLow, valueHigh) {
 
   var pad = 4;
   var gap = 6;
-  var centerLow = math_map_value(clampedLow, statistics.min, statistics.max, pad + lowW / 2, HISTOGRAM_WIDTH - pad - lowW / 2);
-  var centerHigh = math_map_value(clampedHigh, statistics.min, statistics.max, pad + highW / 2, HISTOGRAM_WIDTH - pad - highW / 2);
+  var centerLow = math_map_value(clampedLow, statistics.min, statistics.max, pad + lowW / 2, histogram_width - pad - lowW / 2);
+  var centerHigh = math_map_value(clampedHigh, statistics.min, statistics.max, pad + highW / 2, histogram_width - pad - highW / 2);
 
   var xLow = centerLow - lowW / 2;
   var xHigh = centerHigh - highW / 2;
@@ -507,8 +515,8 @@ function updateMinMaxLabels(valueLow, valueHigh) {
     xLow = pad;
     xHigh = Math.max(xHigh, xLow + lowW + gap);
   }
-  if (xHigh + highW > HISTOGRAM_WIDTH - pad) {
-    xHigh = HISTOGRAM_WIDTH - pad - highW;
+  if (xHigh + highW > histogram_width - pad) {
+    xHigh = histogram_width - pad - highW;
     xLow = Math.min(xLow, xHigh - lowW - gap);
     if (xLow < pad) {
       xLow = pad;
@@ -617,8 +625,23 @@ $("#sidebar_toggle").on("click", function() {
   var collapsed = $("body").toggleClass("sidebar-collapsed").hasClass("sidebar-collapsed");
   $(this)
     .attr("aria-expanded", String(!collapsed))
+    .find(".toggle-icon")
     .html(collapsed ? "&#9654;" : "&#9664;");
   map.invalidateSize();
+});
+
+// Keep map and histogram sized cleanly across viewport/orientation changes
+$(window).on("resize", function() {
+  clearTimeout(resize_timer);
+  resize_timer = setTimeout(function() {
+    map.invalidateSize();
+    if (statistics && !$("#vi_panel").prop("hidden")) {
+      var nextWidth = Math.max(200, Math.floor($("#index_histogram")[0].clientWidth) || 274);
+      if (Math.abs(nextWidth - histogram_width) > 2) {
+        renderIndexHistogram();
+      }
+    }
+  }, 150);
 });
 
 // Exact numeric Min/Max inputs
