@@ -61,3 +61,11 @@ Place static assets (HTML, CSS, JS, JSON) and source images in `public/` (nested
 - `GET /health` — Server, worker PID, OpenResty, and libvips versions.
 - `GET /<path>` — Static files in `public/` served directly by NGINX (`sendfile`), e.g. `/index.html`, `/indices_statistics/vari.json`, `/rgb_tiles/{z}/{x}/{y}.png`.
 - `GET /vegetation_index?index=<vi>&tile=<path>&min=<num>&max=<num>` — Applies a vegetation index (`vari`, `gli`, `ior`, `ngri`, `ndvi`, `savi`, `mnli`, `osavi`, `bai`, `msr`, `rdvi`, `tdvi`, `lai`, `gndvi`, `evi`, `grvi`, `ndwi`, `cvi`, `ci_g`) and RdYlGn colormap to a tile under `public/` (optional `band_order=RGB|RGN|GRN`, `format=png|webp|jpg`, `q=85`).
+
+## Screen Captures
+
+### RGB-based VARI
+![RGB-based VARI](public/VARI.png)
+
+### NIR-based NDVI
+![NIR-based NDVI](public/NDVI.png)
