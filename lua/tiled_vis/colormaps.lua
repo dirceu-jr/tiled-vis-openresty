@@ -1,4 +1,4 @@
-local vips_runtime = require("tiled_vi.vips_runtime")
+local vips_runtime = require("tiled_vis.vips_runtime")
 
 local _M = {}
 

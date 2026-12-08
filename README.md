@@ -1,4 +1,4 @@
-# tiled-vi-openresty
+# tiled-vis-openresty
 
 Dynamic vegetation index tile server powered by **OpenResty** and **libvips** (`lua-vips` via LuaJIT FFI).
 
@@ -14,7 +14,7 @@ Dynamic vegetation index tile server powered by **OpenResty** and **libvips** (`
 conf/
   nginx.conf                  # OpenResty server & Lua routes
 lua/
-  tiled_vi/
+  tiled_vis/
     vips_runtime.lua          # Worker-safe libvips FFI loader & tuning
     colormaps.lua             # RdYlGn LUT data & cached libvips LUT image
     vegetation_index.lua      # Vegetation index formulas, statistics & LUT rendering
@@ -24,7 +24,7 @@ scripts/
 tests/
   run_tests.lua               # resty unit & rendering tests
 public/                       # Static assets (HTML/CSS/JS/JSON) & source images
-tiled-vi-openresty-dev-1.rockspec
+tiled-vis-openresty-dev-1.rockspec
 dist.ini                      # opm package manifest
 Makefile
 ```

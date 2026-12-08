@@ -1,6 +1,6 @@
 local cjson = require("cjson.safe")
-local vegetation_index = require("tiled_vi.vegetation_index")
-local vips_runtime = require("tiled_vi.vips_runtime")
+local vegetation_index = require("tiled_vis.vegetation_index")
+local vips_runtime = require("tiled_vis.vips_runtime")
 
 local _M = {}
 
@@ -50,7 +50,7 @@ local function parse_optional_finite_number(val, label)
 end
 
 local function get_public_dir()
-    local dir = ngx.var.tiled_vi_public_dir
+    local dir = ngx.var.tiled_vis_public_dir
     if dir and dir ~= "" then
         return dir
     end

@@ -1,5 +1,5 @@
-local vegetation_index = require("tiled_vi.vegetation_index")
-local vips_runtime = require("tiled_vi.vips_runtime")
+local vegetation_index = require("tiled_vis.vegetation_index")
+local vips_runtime = require("tiled_vis.vips_runtime")
 
 vips_runtime.init_worker()
 

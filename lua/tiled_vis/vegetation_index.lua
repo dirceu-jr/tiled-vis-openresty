@@ -1,7 +1,7 @@
 local ffi = require("ffi")
 local cjson = require("cjson.safe")
-local colormaps = require("tiled_vi.colormaps")
-local vips_runtime = require("tiled_vi.vips_runtime")
+local colormaps = require("tiled_vis.colormaps")
+local vips_runtime = require("tiled_vis.vips_runtime")
 
 local _M = {}
 

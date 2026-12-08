@@ -1,8 +1,8 @@
 local cjson = require("cjson.safe")
-local colormaps = require("tiled_vi.colormaps")
-local handlers = require("tiled_vi.handlers")
-local vegetation_index = require("tiled_vi.vegetation_index")
-local vips_runtime = require("tiled_vi.vips_runtime")
+local colormaps = require("tiled_vis.colormaps")
+local handlers = require("tiled_vis.handlers")
+local vegetation_index = require("tiled_vis.vegetation_index")
+local vips_runtime = require("tiled_vis.vips_runtime")
 
 local function assert_eq(actual, expected, label)
     if actual ~= expected then
